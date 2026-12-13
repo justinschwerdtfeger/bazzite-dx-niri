@@ -105,10 +105,11 @@ jobs:
           set -euo pipefail
           source scripts/release.sh
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          printf '%s' "$GH_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          sudo podman push --digestfile "$RUNNER_TEMP/digest" "$CANDIDATE" "docker://$CANDIDATE"
-          digest=$(resolve_digest "$REPO" "" "$(cat "$RUNNER_TEMP/digest")")
-          sudo podman pull "$REPO@$digest"
+          echo "REGISTRY_AUTH_FILE=$HOME/.docker/config.json" >> "$GITHUB_ENV"
+          sudo env "REGISTRY_AUTH_FILE=$HOME/.docker/config.json" \
+            podman push --digestfile "$RUNNER_TEMP/digest" "$CANDIDATE" "docker://$CANDIDATE"
+          digest=$(REGISTRY_AUTH_FILE="$HOME/.docker/config.json" resolve_digest "$REPO" "" "$(cat "$RUNNER_TEMP/digest")")
+          sudo env "REGISTRY_AUTH_FILE=$HOME/.docker/config.json" podman pull "$REPO@$digest"
           echo "DIGEST=$digest" >> "$GITHUB_ENV"
           echo "SMOKE_IMAGE=$REPO@$digest" >> "$GITHUB_ENV"
       - name: Smoke-test container

@@ -12,7 +12,11 @@ esac
 
 digest=$(resolve_digest "$repo" stable "${SOURCE_DIGEST:-}")
 source_ref="$repo@$digest"
-sudo podman pull "$source_ref"
+auth_env=()
+if [[ -n ${REGISTRY_AUTH_FILE:-} ]]; then
+  auth_env=(env "REGISTRY_AUTH_FILE=$REGISTRY_AUTH_FILE")
+fi
+sudo "${auth_env[@]}" podman pull "$source_ref"
 [[ $(sudo podman image inspect --format '{{.Digest}}' "$source_ref") == "$digest" ]]
 verify_digest "$repo" "$digest"
 
