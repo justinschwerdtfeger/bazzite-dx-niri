@@ -1,0 +1,7 @@
+[Unit]
+Description=Seed Niri and Dux Shell defaults for new users
+Before=niri.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/dux-niri-setup

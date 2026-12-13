@@ -1,0 +1,9 @@
+docker:
+  ghcr.io/justinschwerdtfeger/bazzite-dx-niri-gnome:
+    use-sigstore-attachments: true
+  ghcr.io/justinschwerdtfeger/bazzite-dx-niri-gnome-nvidia:
+    use-sigstore-attachments: true
+  ghcr.io/justinschwerdtfeger/bazzite-dx-niri-kde:
+    use-sigstore-attachments: true
+  ghcr.io/justinschwerdtfeger/bazzite-dx-niri-kde-nvidia:
+    use-sigstore-attachments: true

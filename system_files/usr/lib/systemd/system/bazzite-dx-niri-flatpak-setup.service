@@ -1,0 +1,10 @@
+[Unit]
+Description=Install initial Bazzite Flatpak defaults
+Wants=network-online.target bazzite-flatpak-manager.service
+After=network-online.target bazzite-flatpak-manager.service
+ConditionPathExists=/etc/bazzite-dx-niri-flatpak-setup-pending
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/bazzite-dx-niri-flatpak-setup
+TimeoutStartSec=2h

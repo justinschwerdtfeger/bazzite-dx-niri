@@ -1,0 +1,15 @@
+// Mod = Super. Mod+Shift+/ shows shortcuts, Mod+Space opens the DMS launcher.
+// Mod+Return opens a terminal, Mod+E opens files, Mod+Ctrl+, opens settings.
+include "/usr/share/bazzite-dx-niri/niri/base.kdl"
+
+// Writable DMS fragments. Put personal overrides in local.kdl, loaded last.
+include optional=true "dms/colors.kdl"
+include optional=true "dms/layout.kdl"
+include optional=true "dms/alttab.kdl"
+include "dms/binds.kdl"
+include optional=true "dms/outputs.kdl"
+include optional=true "dms/cursor.kdl"
+include optional=true "dms/input.kdl"
+include optional=true "dms/windowrules.kdl"
+include optional=true "dms/wpblur.kdl"
+include optional=true "local.kdl"

@@ -1,0 +1,20 @@
+prefer-no-csd
+hotkey-overlay {
+    skip-at-startup
+}
+
+layer-rule {
+    match namespace="^quickshell$"
+    place-within-backdrop true
+}
+
+window-rule {
+    // Password prompts, browser extension popups and video mini-players.
+    match app-id="(?i)bitwarden" title="(?i)(unlock|authenticate|popup|notification)"
+    match app-id="(?i)(firefox|chrom|brave|vivaldi|edge|zen)" title="(?i)^(bitwarden|extension: |.* - extension: )"
+    match title="(?i)^picture[- ]in[- ]picture$"
+    // Authentication agents and portal file choosers across both desktops.
+    match app-id="(?i)(polkit|policykit|authentication-agent)"
+    match app-id="(?i)(xdg-desktop-portal|org[.]freedesktop[.]impl[.]portal)"
+    open-floating true
+}

@@ -1,0 +1,16 @@
+#!/usr/bin/bash
+set -euo pipefail
+[[ -z ${NIRI_CONFIG:-} ]] || exit 0
+config_home=${XDG_CONFIG_HOME:-"$HOME/.config"}
+[[ $config_home = /* ]] || config_home="$HOME/.config"
+dir="$config_home/niri"
+[[ ! -e "$dir/config.kdl" && ! -L "$dir/config.kdl" ]] || exit 0
+
+vendor="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../share/bazzite-dx-niri/niri"
+mkdir -p -- "$dir/dms"
+# Publish the entry point last. Preserve existing files, including dangling links.
+for file in "$vendor"/dms/*.kdl; do
+  cp --no-clobber --no-target-directory -- "$file" "$dir/dms/${file##*/}"
+done
+cp --no-clobber --no-target-directory -- "$vendor/local.kdl" "$dir/local.kdl"
+cp --no-clobber --no-target-directory -- "$vendor/config.kdl" "$dir/config.kdl"

@@ -1,0 +1,57 @@
+[
+  {
+    "url": "ostree-image-signed:docker://ghcr.io/justinschwerdtfeger",
+    "images": [
+      {
+        "name": "bazzite-dx-niri-kde",
+        "features": [
+          "kde",
+          "gamemode",
+          "devtools"
+        ],
+        "tags": [
+          "stable",
+          "testing"
+        ]
+      },
+      {
+        "name": "bazzite-dx-niri-gnome",
+        "features": [
+          "gnome",
+          "gamemode",
+          "devtools"
+        ],
+        "tags": [
+          "stable",
+          "testing"
+        ]
+      },
+      {
+        "name": "bazzite-dx-niri-kde-nvidia",
+        "features": [
+          "kde",
+          "gamemode",
+          "nvidia",
+          "devtools"
+        ],
+        "tags": [
+          "stable",
+          "testing"
+        ]
+      },
+      {
+        "name": "bazzite-dx-niri-gnome-nvidia",
+        "features": [
+          "gnome",
+          "gamemode",
+          "nvidia",
+          "devtools"
+        ],
+        "tags": [
+          "stable",
+          "testing"
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,143 @@
+name: Build and publish images
+on:
+  pull_request:
+    branches: [main, testing]
+  push:
+    branches: [main, testing]
+  schedule:
+    - cron: '5 10 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    outputs:
+      targets: ${{ steps.plan.outputs.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck python3-yaml
+          ./scripts/check.sh
+      - name: Plan branch targets
+        id: plan
+        run: |
+          set -euo pipefail
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            targets='[{"ref":"","channel":"","mirror_testing":false}]'
+          elif [[ $GITHUB_REF_NAME == testing ]]; then
+            targets='[{"ref":"testing","channel":"testing","mirror_testing":false}]'
+          elif [[ $GITHUB_REF_NAME == main ]]; then
+            testing_ahead=false
+            if git ls-remote --exit-code --heads origin testing >/dev/null 2>&1; then
+              git fetch --no-tags origin testing:refs/remotes/origin/testing
+              if ! git merge-base --is-ancestor refs/remotes/origin/testing HEAD; then
+                testing_ahead=true
+              fi
+            fi
+            if [[ $testing_ahead == true && $GITHUB_EVENT_NAME == schedule ]]; then
+              targets='[{"ref":"main","channel":"stable","mirror_testing":false},{"ref":"testing","channel":"testing","mirror_testing":false}]'
+            elif [[ $testing_ahead == true ]]; then
+              targets='[{"ref":"main","channel":"stable","mirror_testing":false}]'
+            else
+              targets='[{"ref":"main","channel":"stable","mirror_testing":true}]'
+            fi
+          else
+            targets='[{"ref":"","channel":"","mirror_testing":false}]'
+          fi
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.validate.outputs.targets) }}
+        variant: [gnome, gnome-nvidia, kde, kde-nvidia]
+    env:
+      VARIANT: ${{ matrix.variant }}
+      CHANNEL: ${{ matrix.target.channel }}
+      MIRROR_TESTING: ${{ matrix.target.mirror_testing }}
+      PUBLISH: ${{ matrix.target.channel != '' }}
+    steps:
+      - uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.target.ref }}
+          persist-credentials: false
+      - name: Ensure Skopeo is available
+        run: command -v skopeo || (sudo apt-get update && sudo apt-get install -y skopeo)
+      - name: Build candidate
+        run: |
+          set -euo pipefail
+          source scripts/release.sh
+          repo=$(image_for "$VARIANT")
+          candidate="$repo:candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-${CHANNEL:-pr}"
+          {
+            echo "REPO=$repo"
+            echo "CANDIDATE=$candidate"
+            echo "SMOKE_IMAGE=$candidate"
+          } >> "$GITHUB_ENV"
+          sudo podman build --pull=always --platform linux/amd64 --tag "$candidate" \
+            --build-arg "VARIANT=$VARIANT" --build-arg "FEDORA_VERSION=$FEDORA_VERSION" \
+            --build-arg "PACKAGE_REFRESH=$(date -u +%Y%m%d)" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+      - name: Push candidate and fetch exact manifest
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          source scripts/release.sh
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          printf '%s' "$GH_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          sudo podman push --digestfile "$RUNNER_TEMP/digest" "$CANDIDATE" "docker://$CANDIDATE"
+          digest=$(resolve_digest "$REPO" "" "$(cat "$RUNNER_TEMP/digest")")
+          sudo podman pull "$REPO@$digest"
+          echo "DIGEST=$digest" >> "$GITHUB_ENV"
+          echo "SMOKE_IMAGE=$REPO@$digest" >> "$GITHUB_ENV"
+      - name: Smoke-test container
+        run: |
+          source ./versions.env
+          sudo podman run --rm -v "$PWD/scripts:/checks:ro" --pull=never --network=none --entrypoint /usr/bin/bash \
+            "$SMOKE_IMAGE" /checks/smoke.sh "$REGISTRY" "$IMAGE_PREFIX" "$VARIANT"
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        if: env.PUBLISH == 'true'
+        with:
+          cosign-release: v3.1.6
+      - name: Sign tested digest (v3 bundle + bootc legacy attachment)
+        if: env.PUBLISH == 'true'
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$COSIGN_PRIVATE_KEY"
+          cosign sign -y --key env://COSIGN_PRIVATE_KEY "$REPO@$DIGEST"
+          cosign sign -y --new-bundle-format=false --use-signing-config=false \
+            --key env://COSIGN_PRIVATE_KEY "$REPO@$DIGEST"
+      - name: Verify signatures and publish channel tags
+        if: env.PUBLISH == 'true'
+        run: |
+          set -euo pipefail
+          source scripts/release.sh
+          verify_digest "$REPO" "$DIGEST"
+          promote "$REPO" "$DIGEST" "$CHANNEL"
+          if [[ $MIRROR_TESTING == true ]]; then
+            promote "$REPO" "$DIGEST" testing
+          fi

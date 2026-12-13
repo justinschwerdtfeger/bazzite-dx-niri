@@ -1,0 +1,22 @@
+[customizations.installer.kickstart]
+contents = """
+%post --erroronfail
+set -e
+bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry ghcr.io/justinschwerdtfeger/bazzite-dx-niri-gnome-nvidia:stable
+# Enroll only new ISO installations in the one-time Flatpak setup.
+touch /etc/bazzite-dx-niri-flatpak-setup-pending
+%end
+"""
+
+[customizations.installer.modules]
+# Bazzite DX lacks gnome-initial-setup, so provision users in the installer.
+enable = [
+  "org.fedoraproject.Anaconda.Modules.Storage",
+  "org.fedoraproject.Anaconda.Modules.Runtime",
+  "org.fedoraproject.Anaconda.Modules.Network",
+  "org.fedoraproject.Anaconda.Modules.Security",
+  "org.fedoraproject.Anaconda.Modules.Services",
+  "org.fedoraproject.Anaconda.Modules.Users",
+  "org.fedoraproject.Anaconda.Modules.Timezone"
+]
+disable = ["org.fedoraproject.Anaconda.Modules.Subscription"]

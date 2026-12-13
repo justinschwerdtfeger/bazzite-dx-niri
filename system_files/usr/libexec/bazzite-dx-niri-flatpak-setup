@@ -1,0 +1,9 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+pending=/etc/bazzite-dx-niri-flatpak-setup-pending
+[[ -f "$pending" ]] || exit 0
+mapfile -t refs < /usr/share/bazzite-dx-niri/flatpaks.txt
+(( ${#refs[@]} > 0 ))
+flatpak --system --noninteractive -y install --or-update flathub "${refs[@]}"
+rm -- "$pending"
