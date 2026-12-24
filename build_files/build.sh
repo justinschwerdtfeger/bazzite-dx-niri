@@ -48,7 +48,7 @@ jq -e --arg registry "$REGISTRY" --arg prefix "$IMAGE_PREFIX" \
 install -m644 /tmp/policy.json /etc/containers/policy.json
 
 # Keep upstream credits, OS family, and base-image metadata intact.
-about=/etc/bazzite-updater/KAboutData_OS.json
+about=/usr/share/bazzite-updater/KAboutData_OS.json
 jq -e --arg variant "$VARIANT" '
   .displayName = ("Bazzite DX + Niri (" + $variant + ")") |
   .shortDescription = "Unofficial Bazzite DX spin with Niri and Dux Shell" |
